@@ -760,8 +760,14 @@
     };
 
     // Gemini API Helper with Automatic Model Fallback
+    // Gemini API Helper with Current Gen 3.5 / 3.8 / 4 Model Fallback
     async function callGeminiWithFallback(apiKey, promptBody) {
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
+      const models = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-4-hydrogen",
+      ];
       let lastError = "Unknown error";
 
       for (const model of models) {
@@ -779,15 +785,14 @@
             return { ok: true, model, data };
           }
           lastError = `[${model} HTTP ${res.status}] ${data.error?.message || "Request failed"}`;
-          // If API key itself is invalid (400/403), stop trying other models
+          // Stop immediately only if the API key itself is invalid (400/403)
           if (res.status === 400 || res.status === 403) break;
         } catch (err) {
           lastError = err.message;
         }
       }
       return { ok: false, error: lastError };
-    }
-
+    };
     // Gemini AI Co-Pilot (Supports Recurring Schedules!)
     document.getElementById("ai-run-btn").onclick = async () => {
       const promptText = document.getElementById("ai-prompt").value.trim();
