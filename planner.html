@@ -762,15 +762,46 @@
     // Gemini API Helper with Automatic Model Fallback
     // Gemini API Helper with Current Gen 3.5 / 3.8 / 4 Model Fallback
     async function callGeminiWithFallback(apiKey, promptBody) {
-      const models = [
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
-        "gemini-3.8-flash",
-        "gemini-4-hydrogen",
-      ];
-      let lastError = "Unknown error";
+      const attempts = [];
+      let candidateModels = [];
 
-      for (const model of models) {
+      // 1. Fetch exact models enabled on this API key
+      try {
+        const listRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+        );
+        const listData = await listRes.json();
+        if (!listRes.ok) {
+          return { ok: false, error: `Key/ListModels HTTP ${listRes.status}: ${listData.error?.message || "Invalid key"}` };
+        }
+
+        // Filter to text generation models (exclude embedding, imagen, tts, live/audio-only)
+        const valid = (listData.models || [])
+          .filter(m =>
+            (m.supportedGenerationMethods || []).includes("generateContent") &&
+            /gemini/i.test(m.name) &&
+            !/embedding|imagen|veo|tts|audio|live|aqa|robotics/i.test(m.name)
+          )
+          .map(m => m.name.replace(/^models\//, ""));
+
+        // Prioritize lightweight flash-lite -> flash -> others
+        const score = (name) => {
+          if (/flash-lite/i.test(name)) return 1;
+          if (/flash/i.test(name)) return 2;
+          if (/hydrogen/i.test(name)) return 3;
+          return 4;
+        };
+        candidateModels = valid.sort((a, b) => score(a) - score(b));
+      } catch (err) {
+        return { ok: false, error: `Network error: ${err.message}` };
+      }
+
+      if (!candidateModels.length) {
+        return { ok: false, error: "No text-generation models found for this API key." };
+      }
+
+      // 2. Try each valid model in order until one succeeds
+      for (const model of candidateModels) {
         try {
           const res = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -784,14 +815,16 @@
           if (res.ok) {
             return { ok: true, model, data };
           }
-          lastError = `[${model} HTTP ${res.status}] ${data.error?.message || "Request failed"}`;
-          // Stop immediately only if the API key itself is invalid (400/403)
-          if (res.status === 400 || res.status === 403) break;
+          attempts.push(`${model} (${res.status})`);
+          if (res.status === 400 || res.status === 403) {
+            return { ok: false, error: `[${model} HTTP ${res.status}] ${data.error?.message}` };
+          }
         } catch (err) {
-          lastError = err.message;
+          attempts.push(`${model} (net err)`);
         }
       }
-      return { ok: false, error: lastError };
+
+      return { ok: false, error: `All models busy/failed: ${attempts.join(" → ")}` };
     };
     // Gemini AI Co-Pilot (Supports Recurring Schedules!)
     document.getElementById("ai-run-btn").onclick = async () => {
