@@ -917,8 +917,10 @@ Return ONLY a JSON array of objects with these exact fields:
     };
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[m]));
-    }
+      const div = document.createElement("div");
+      div.textContent = String(str ?? "");
+      return div.innerHTML;
+    };
   </script>
 </body>
 </html>
