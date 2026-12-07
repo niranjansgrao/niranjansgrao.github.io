@@ -3,97 +3,274 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NirTC. | Private Workspace</title>
+  <title>NirTC. | Private Command & Scheduler</title>
   <style>
     :root {
-      --bg: #0b0e14;
-      --panel: #131822;
-      --border: #232b3a;
+      --bg: #090c10;
+      --surface: #11161f;
+      --surface-2: #171e2b;
+      --border: #252f42;
       --text: #e6edf3;
       --muted: #8b949e;
       --accent: #38bdf8;
-      --danger: #f87171;
-      --success: #34d399;
+      --accent-glow: rgba(56, 189, 248, 0.16);
+      --purple: #a78bfa;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* FULLSCREEN AUTH GATE */
     #auth-gate {
-      position: fixed; inset: 0; background: var(--bg);
-      display: flex; align-items: center; justify-content: center; z-index: 9999;
+      position: fixed; inset: 0; background: radial-gradient(circle at top, #111b2e 0%, var(--bg) 65%);
+      display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 1.5rem;
     }
     .gate-card {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 14px; padding: 2rem; width: 100%; max-width: 400px; text-align: center;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 2.25rem; width: 100%; max-width: 430px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
-    .gate-card h1 { margin: 0 0 0.5rem; font-size: 1.4rem; }
-    .gate-card p { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .gate-badge {
+      display: inline-block; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--accent); background: var(--accent-glow); border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 0.25rem 0.7rem; border-radius: 999px; margin-bottom: 1rem; font-weight: 600;
+    }
+    .gate-card h1 { margin: 0 0 0.5rem; font-size: 1.55rem; }
+    .gate-card p { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.5rem; }
+    #auth-error {
+      color: var(--red); background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3);
+      border-radius: 8px; padding: 0.65rem; font-size: 0.84rem; margin-top: 1rem; display: none;
+    }
+
+    /* BUTTONS & INPUTS */
     button {
-      background: var(--accent); color: #05101a; border: none; border-radius: 8px;
-      padding: 0.65rem 1.1rem; font-weight: 600; cursor: pointer; font-size: 0.95rem;
+      background: var(--accent); color: #041019; border: none; border-radius: 8px;
+      padding: 0.6rem 1rem; font-weight: 600; cursor: pointer; font-size: 0.88rem; transition: 0.15s ease;
     }
-    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
-    button.danger { background: transparent; color: var(--danger); border: 1px solid var(--border); padding: 0.35rem 0.65rem; font-size: 0.8rem; }
-    #auth-error { color: var(--danger); font-size: 0.85rem; margin-top: 1rem; display: none; }
-    #app { display: none; max-width: 900px; margin: 0 auto; padding: 2rem 1.25rem; }
-    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
-    .task-form { display: grid; grid-template-columns: 1fr 160px 130px auto; gap: 0.6rem; margin-bottom: 1.5rem; }
-    input, select {
-      background: var(--panel); border: 1px solid var(--border); color: var(--text);
-      padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.9rem;
+    button:hover { filter: brightness(1.08); }
+    button.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    button.ai-btn { background: linear-gradient(135deg, #38bdf8, #a78bfa); color: #05080f; }
+    button.icon-btn { padding: 0.4rem 0.65rem; font-size: 0.8rem; }
+    input, select, textarea {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.88rem; outline: none;
     }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+    /* MAIN APP SHELL (HIDDEN UNTIL SIGNED IN) */
+    #app { display: none; max-width: 1260px; margin: 0 auto; padding: 1.5rem; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;
+      border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h2 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
+    .brand span { color: var(--accent); }
+    .status-pill {
+      font-size: 0.75rem; color: var(--green); background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.28); padding: 0.2rem 0.6rem; border-radius: 999px;
+    }
+    .header-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+    /* STATS BAR */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.15rem;
+    }
+    .stat-card .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-card .value { font-size: 1.55rem; font-weight: 700; margin-top: 0.25rem; }
+
+    /* WORKSPACE LAYOUT */
+    .workspace { display: grid; grid-template-columns: 1.55fr 1fr; gap: 1.25rem; align-items: start; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem;
+    }
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 0.5rem;
+    }
+    .panel-header h3 { margin: 0; font-size: 1.02rem; }
+
+    /* ADD TASK FORM */
+    .add-grid {
+      display: grid; grid-template-columns: 1.6fr 1fr 0.9fr 0.8fr auto; gap: 0.55rem; margin-bottom: 1rem;
+    }
+    .filter-bar { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .chip {
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.78rem; cursor: pointer;
+    }
+    .chip.active { background: var(--accent-glow); color: var(--accent); border-color: var(--accent); }
+
+    /* TASK ITEMS */
     .task-list { display: flex; flex-direction: column; gap: 0.6rem; }
-    .task-item {
-      display: flex; align-items: center; justify-content: space-between;
-      background: var(--panel); border: 1px solid var(--border); padding: 0.85rem 1rem; border-radius: 10px;
+    .task-card {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem 0.95rem;
     }
-    .task-item.done span.title { text-decoration: line-through; color: var(--muted); }
-    .badge { font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: #1e293b; color: var(--accent); margin-left: 0.6rem; }
-    @media (max-width: 680px) { .task-form { grid-template-columns: 1fr; } }
+    .task-card.done { opacity: 0.55; }
+    .task-card.done .task-title { text-decoration: line-through; }
+    .task-left { display: flex; align-items: flex-start; gap: 0.7rem; }
+    .task-left input[type="checkbox"] { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--accent); cursor: pointer; }
+    .task-meta { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.3rem; align-items: center; }
+    .tag { font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 6px; background: #1e293b; color: var(--accent); }
+    .prio-high { color: var(--red); background: rgba(248, 113, 113, 0.12); }
+    .prio-med { color: var(--amber); background: rgba(251, 191, 36, 0.12); }
+    .prio-low { color: var(--green); background: rgba(52, 211, 153, 0.12); }
+    .time-tag { font-size: 0.75rem; color: var(--muted); }
+
+    /* RIGHT COLUMN: TIMELINE + GEMINI AI CO-PILOT */
+    .right-stack { display: flex; flex-direction: column; gap: 1.25rem; }
+    .timeline-list { display: flex; flex-direction: column; gap: 0.65rem; max-height: 270px; overflow-y: auto; }
+    .tl-item {
+      border-left: 3px solid var(--accent); padding: 0.45rem 0.75rem; background: var(--surface-2); border-radius: 0 8px 8px 0;
+    }
+    .tl-time { font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+    .tl-title { font-size: 0.88rem; margin-top: 0.15rem; }
+
+    .ai-box textarea { width: 100%; min-height: 76px; resize: vertical; margin-bottom: 0.6rem; }
+    .ai-footer { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    #ai-status { font-size: 0.78rem; color: var(--muted); }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none;
+      align-items: center; justify-content: center; z-index: 5000; padding: 1rem;
+    }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 1.5rem; width: 100%; max-width: 440px;
+    }
+    .modal h4 { margin: 0 0 0.5rem; }
+    .modal p { font-size: 0.84rem; color: var(--muted); margin-bottom: 1rem; }
+    .modal input { width: 100%; margin-bottom: 1rem; }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .add-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
 
-  <!-- FULLSCREEN LOGIN LOCK -->
+  <!-- HARD-GATED LOGIN SCREEN -->
   <div id="auth-gate">
     <div class="gate-card">
-      <h1>NirTC. Private Scheduler</h1>
-      <p id="gate-status">Restricted workspace. Sign in with your authorized Google account to continue.</p>
-      <button id="login-btn">Sign in with Google</button>
+      <div class="gate-badge">Firestore Protected</div>
+      <h1>NirTC. Command Center</h1>
+      <p>Private schedule, task board, and AI planner. Restricted strictly to your authorized Google account.</p>
+      <button id="login-btn" style="width:100%;padding:0.75rem;">Sign in with Google</button>
       <div id="auth-error"></div>
     </div>
   </div>
 
-  <!-- PROTECTED DASHBOARD (HIDDEN UNTIL AUTHENTICATED) -->
+  <!-- MAIN INTERACTIVE DASHBOARD -->
   <div id="app">
     <header>
-      <div>
-        <strong>NirTC. Schedule</strong>
-        <div id="user-label" style="font-size:0.8rem;color:var(--muted);"></div>
+      <div class="brand">
+        <h2>NirTC<span>.</span> Workspace</h2>
+        <span class="status-pill" id="sync-badge">Cloud Synced</span>
       </div>
-      <button id="logout-btn" class="secondary">Sign Out</button>
+      <div class="header-actions">
+        <span id="user-email" style="font-size:0.82rem;color:var(--muted);"></span>
+        <button class="secondary icon-btn" id="open-settings-btn">Gemini API Key</button>
+        <button class="secondary icon-btn" id="export-btn">Export JSON</button>
+        <button class="secondary icon-btn" id="logout-btn">Sign Out</button>
+      </div>
     </header>
 
-    <form id="task-form" class="task-form">
-      <input id="task-title" type="text" placeholder="Add task or schedule item..." required />
-      <input id="task-date" type="datetime-local" />
-      <select id="task-cat">
-        <option value="Home Server">Home Server</option>
-        <option value="Olympiad / Math">Olympiad / Math</option>
-        <option value="C++ / Coding">C++ / Coding</option>
-        <option value="Hardware">Hardware</option>
-      </select>
-      <button type="submit">Add</button>
-    </form>
+    <!-- SUMMARY METRICS -->
+    <div class="stats-grid">
+      <div class="stat-card"><div class="label">Total Tasks</div><div class="value" id="stat-total">0</div></div>
+      <div class="stat-card"><div class="label">Pending</div><div class="value" id="stat-pending" style="color:var(--accent);">0</div></div>
+      <div class="stat-card"><div class="label">High Priority</div><div class="value" id="stat-high" style="color:var(--red);">0</div></div>
+      <div class="stat-card"><div class="label">Completed</div><div class="value" id="stat-done" style="color:var(--green);">0</div></div>
+    </div>
 
-    <div id="task-list" class="task-list"></div>
+    <div class="workspace">
+      <!-- LEFT: TASK BOARD -->
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Schedule & Action Board</h3>
+        </div>
+
+        <form id="task-form" class="add-grid">
+          <input id="f-title" type="text" placeholder="New task or milestone..." required />
+          <input id="f-date" type="datetime-local" />
+          <select id="f-cat">
+            <option value="Home Server">Home Server</option>
+            <option value="C++ / INOI">C++ / INOI</option>
+            <option value="Olympiad Math">Olympiad Math</option>
+            <option value="Hardware">Hardware</option>
+            <option value="Personal">Personal</option>
+          </select>
+          <select id="f-prio">
+            <option value="high">High</option>
+            <option value="med" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <button type="submit">+ Add</button>
+        </form>
+
+        <div class="filter-bar" id="filter-bar">
+          <span class="chip active" data-filter="all">All</span>
+          <span class="chip" data-filter="pending">Pending</span>
+          <span class="chip" data-filter="high">High Priority</span>
+          <span class="chip" data-filter="Home Server">Home Server</span>
+          <span class="chip" data-filter="C++ / INOI">C++ / INOI</span>
+          <span class="chip" data-filter="Olympiad Math">Olympiad Math</span>
+        </div>
+
+        <div class="task-list" id="task-list"></div>
+      </div>
+
+      <!-- RIGHT: UPCOMING TIMELINE + GEMINI AI CO-PILOT -->
+      <div class="right-stack">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Upcoming Timeline</h3>
+            <span style="font-size:0.78rem;color:var(--muted);">Chronological</span>
+          </div>
+          <div class="timeline-list" id="timeline-list"></div>
+        </div>
+
+        <div class="panel ai-box">
+          <div class="panel-header">
+            <h3>Gemini AI Co-Pilot</h3>
+            <span style="font-size:0.75rem;color:var(--purple);">Natural Language → Tasks</span>
+          </div>
+          <textarea id="ai-prompt" placeholder="e.g., Schedule Ethernet wall jack check today at 6 PM (high priority) and C++ graph practice tomorrow at 5 PM"></textarea>
+          <div class="ai-footer">
+            <span id="ai-status">Ready</span>
+            <button class="ai-btn" id="ai-run-btn">Generate Tasks</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GEMINI API KEY MODAL -->
+  <div class="modal-backdrop" id="key-modal">
+    <div class="modal">
+      <h4>Gemini API Key (Saved Privately in Your Firestore)</h4>
+      <p>Stored inside your locked Firestore profile—never exposed in your GitHub repository.</p>
+      <input id="gemini-key-input" type="password" placeholder="AIzaSy..." />
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+        <button class="secondary" id="close-modal-btn">Cancel</button>
+        <button id="save-key-btn">Save Key</button>
+      </div>
+    </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-    import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, query, orderBy } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, setDoc, getDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-    // 1. PASTE YOUR FIREBASE CONFIG HERE
     const firebaseConfig = {
       apiKey: "AIzaSyAV-wkstsY_P6UfsIA19VaWSeFVUpNEkeg",
       authDomain: "nirtc-scheduler.firebaseapp.com",
@@ -103,9 +280,6 @@
       appId: "1:660263095933:web:60b0bc630d60bbc5702b14",
       measurementId: "G-RDR942M3SP"
     };
-
-
-    // 2. SET YOUR ALLOWED GOOGLE EMAIL HERE
     const ALLOWED_EMAIL = "niranjansgrao@gmail.com";
 
     const app = initializeApp(firebaseConfig);
@@ -113,94 +287,221 @@
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
 
+    let allTasks = [];
+    let currentFilter = "all";
+    let geminiApiKey = "";
+    let unsub = null;
+
     const gate = document.getElementById("auth-gate");
     const appEl = document.getElementById("app");
     const errEl = document.getElementById("auth-error");
-    const listEl = document.getElementById("task-list");
-    let unsubscribeTasks = null;
 
-    document.getElementById("login-btn").addEventListener("click", async () => {
+    document.getElementById("login-btn").onclick = async () => {
       errEl.style.display = "none";
       try {
         await signInWithPopup(auth, provider);
-      } catch (err) {
-        errEl.textContent = err.message;
+      } catch (e) {
+        errEl.textContent = e.message;
         errEl.style.display = "block";
       }
-    });
+    };
 
-    document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
+    document.getElementById("logout-btn").onclick = () => signOut(auth);
 
-    onAuthStateChanged(auth, (user) => {
-      if (unsubscribeTasks) { unsubscribeTasks(); unsubscribeTasks = null; }
-
+    onAuthStateChanged(auth, async (user) => {
+      if (unsub) { unsub(); unsub = null; }
       if (!user) {
         appEl.style.display = "none";
         gate.style.display = "flex";
         return;
       }
-
       if (user.email !== ALLOWED_EMAIL) {
-        signOut(auth);
-        errEl.textContent = `Access denied for ${user.email}. This workspace is private.`;
+        await signOut(auth);
+        errEl.textContent = `Access denied for ${user.email}.`;
         errEl.style.display = "block";
         appEl.style.display = "none";
         gate.style.display = "flex";
         return;
       }
 
-      // Authorized user verified
       gate.style.display = "none";
       appEl.style.display = "block";
-      document.getElementById("user-label").textContent = `Signed in as ${user.email}`;
+      document.getElementById("user-email").textContent = user.email;
 
-      const tasksRef = collection(db, "users", user.uid, "tasks");
-      const q = query(tasksRef, orderBy("createdAt", "desc"));
+      // Load private Gemini key from Firestore settings doc
+      const settingsRef = doc(db, "users", user.uid, "config", "secrets");
+      const settingsSnap = await getDoc(settingsRef);
+      if (settingsSnap.exists()) {
+        geminiApiKey = settingsSnap.data().geminiKey || "";
+      }
 
-      unsubscribeTasks = onSnapshot(q, (snapshot) => {
-        listEl.innerHTML = "";
-        snapshot.forEach((docSnap) => {
-          const data = docSnap.data();
-          const row = document.createElement("div");
-          row.className = `task-item ${data.done ? "done" : ""}`;
-          row.innerHTML = `
-            <label style="display:flex;align-items:center;gap:0.65rem;cursor:pointer;">
-              <input type="checkbox" ${data.done ? "checked" : ""} />
-              <span class="title">${data.title}</span>
-              <span class="badge">${data.category || "General"}</span>
-              ${data.due ? `<span style="font-size:0.8rem;color:var(--muted);margin-left:0.5rem;">${data.due.replace("T", " ")}</span>` : ""}
-            </label>
-            <button class="danger">Delete</button>
-          `;
-          row.querySelector("input").addEventListener("change", (e) => {
-            updateDoc(doc(db, "users", user.uid, "tasks", docSnap.id), { done: e.target.checked });
-          });
-          row.querySelector("button").addEventListener("click", () => {
-            deleteDoc(doc(db, "users", user.uid, "tasks", docSnap.id));
-          });
-          listEl.appendChild(row);
-        });
+      // Live listener on tasks
+      const q = query(collection(db, "users", user.uid, "tasks"), orderBy("createdAt", "desc"));
+      unsub = onSnapshot(q, (snap) => {
+        allTasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderAll();
       });
     });
 
-    document.getElementById("task-form").addEventListener("submit", async (e) => {
+    function renderAll() {
+      // Update Stats
+      document.getElementById("stat-total").textContent = allTasks.length;
+      document.getElementById("stat-pending").textContent = allTasks.filter(t => !t.done).length;
+      document.getElementById("stat-high").textContent = allTasks.filter(t => !t.done && t.priority === "high").length;
+      document.getElementById("stat-done").textContent = allTasks.filter(t => t.done).length;
+
+      // Filter Tasks
+      const filtered = allTasks.filter(t => {
+        if (currentFilter === "all") return true;
+        if (currentFilter === "pending") return !t.done;
+        if (currentFilter === "high") return t.priority === "high";
+        return t.category === currentFilter;
+      });
+
+      const listEl = document.getElementById("task-list");
+      listEl.innerHTML = filtered.length ? "" : `<div style="color:var(--muted);font-size:0.88rem;padding:1rem 0;">No tasks in this view.</div>`;
+
+      filtered.forEach(t => {
+        const card = document.createElement("div");
+        card.className = `task-card ${t.done ? "done" : ""}`;
+        const prioClass = t.priority === "high" ? "prio-high" : t.priority === "low" ? "prio-low" : "prio-med";
+        card.innerHTML = `
+          <div class="task-left">
+            <input type="checkbox" ${t.done ? "checked" : ""} />
+            <div>
+              <div class="task-title">${escapeHtml(t.title)}</div>
+              <div class="task-meta">
+                <span class="tag">${escapeHtml(t.category || "General")}</span>
+                <span class="tag ${prioClass}">${(t.priority || "med").toUpperCase()}</span>
+                ${t.due ? `<span class="time-tag">📅 ${t.due.replace("T", " ")}</span>` : ""}
+              </div>
+            </div>
+          </div>
+          <button class="secondary icon-btn" style="color:var(--red);">✕</button>
+        `;
+        card.querySelector("input").onchange = (e) => {
+          updateDoc(doc(db, "users", auth.currentUser.uid, "tasks", t.id), { done: e.target.checked });
+        };
+        card.querySelector("button").onclick = () => {
+          deleteDoc(doc(db, "users", auth.currentUser.uid, "tasks", t.id));
+        };
+        listEl.appendChild(card);
+      });
+
+      // Render Chronological Timeline
+      const tlEl = document.getElementById("timeline-list");
+      const scheduled = allTasks
+        .filter(t => !t.done && t.due)
+        .sort((a, b) => a.due.localeCompare(b.due));
+
+      tlEl.innerHTML = scheduled.length ? "" : `<div style="color:var(--muted);font-size:0.85rem;">No dated events scheduled yet.</div>`;
+      scheduled.forEach(t => {
+        const item = document.createElement("div");
+        item.className = "tl-item";
+        item.innerHTML = `
+          <div class="tl-time">${t.due.replace("T", " • ")}</div>
+          <div class="tl-title">${escapeHtml(t.title)}</div>
+        `;
+        tlEl.appendChild(item);
+      });
+    }
+
+    // Add Task Form
+    document.getElementById("task-form").onsubmit = async (e) => {
       e.preventDefault();
       const user = auth.currentUser;
-      if (!user || user.email !== ALLOWED_EMAIL) return;
-      const title = document.getElementById("task-title").value.trim();
-      const due = document.getElementById("task-date").value;
-      const category = document.getElementById("task-cat").value;
-      if (!title) return;
-
+      if (!user) return;
       await addDoc(collection(db, "users", user.uid, "tasks"), {
-        title,
-        due,
-        category,
+        title: document.getElementById("f-title").value.trim(),
+        due: document.getElementById("f-date").value,
+        category: document.getElementById("f-cat").value,
+        priority: document.getElementById("f-prio").value,
         done: false,
         createdAt: Date.now()
       });
       e.target.reset();
-    });
+    };
+
+    // Filter Chips
+    document.getElementById("filter-bar").onclick = (e) => {
+      if (!e.target.classList.contains("chip")) return;
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      e.target.classList.add("active");
+      currentFilter = e.target.dataset.filter;
+      renderAll();
+    };
+
+    // Gemini AI Task Generator
+    document.getElementById("ai-run-btn").onclick = async () => {
+      const promptText = document.getElementById("ai-prompt").value.trim();
+      const statusEl = document.getElementById("ai-status");
+      if (!promptText) return;
+      if (!geminiApiKey) {
+        statusEl.textContent = "Add your Gemini API key first (top right).";
+        return;
+      }
+
+      statusEl.textContent = "Thinking...";
+      try {
+        const nowStr = new Date().toISOString().slice(0, 16);
+        const sysPrompt = `Current local datetime: ${nowStr}. Extract actionable tasks from the user's request. Return ONLY a JSON array of objects with keys: "title" (string), "due" (YYYY-MM-DDTHH:MM or ""), "category" ("Home Server"|"C++ / INOI"|"Olympiad Math"|"Hardware"|"Personal"), "priority" ("high"|"med"|"low").`;
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${sysPrompt}\n\nUser request: ${promptText}` }] }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        });
+        const data = await res.json();
+        const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        const tasks = JSON.parse(rawJson);
+
+        for (const item of tasks) {
+          await addDoc(collection(db, "users", auth.currentUser.uid, "tasks"), {
+            title: item.title || "Untitled Task",
+            due: item.due || "",
+            category: item.category || "Personal",
+            priority: item.priority || "med",
+            done: false,
+            createdAt: Date.now()
+          });
+        }
+        document.getElementById("ai-prompt").value = "";
+        statusEl.textContent = `Added ${tasks.length} task(s)!`;
+      } catch (err) {
+        statusEl.textContent = "Error parsing AI response.";
+        console.error(err);
+      }
+    };
+
+    // Settings Modal
+    const modal = document.getElementById("key-modal");
+    document.getElementById("open-settings-btn").onclick = () => {
+      document.getElementById("gemini-key-input").value = geminiApiKey;
+      modal.style.display = "flex";
+    };
+    document.getElementById("close-modal-btn").onclick = () => modal.style.display = "none";
+    document.getElementById("save-key-btn").onclick = async () => {
+      geminiApiKey = document.getElementById("gemini-key-input").value.trim();
+      await setDoc(doc(db, "users", auth.currentUser.uid, "config", "secrets"), { geminiKey: geminiApiKey }, { merge: true });
+      modal.style.display = "none";
+      document.getElementById("ai-status").textContent = "Gemini API key saved!";
+    };
+
+    // Export JSON Backup
+    document.getElementById("export-btn").onclick = () => {
+      const blob = new Blob([JSON.stringify(allTasks, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `nirtc-schedule-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    };
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
   </script>
 </body>
 </html>
